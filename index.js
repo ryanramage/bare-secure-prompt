@@ -11,48 +11,12 @@ module.exports = function prompt () {
 function init () {
   const fd = 0
   const useRaw = isTTY(fd)
-  const stream = new ReadStream(fd)
 
   let end = 0
+  let stream = null
   let nextResolve = null
   let nextReject = null
   let userBuffer = null
-
-  stream.pause()
-  stream.unref()
-
-  stream.on('data', function (chunk) {
-    sodium.sodium_mprotect_readwrite(userBuffer)
-
-    let eof = !useRaw
-    let eol = !useRaw
-
-    for (let i = 0; i < chunk.length; i++) {
-      const b = chunk[i]
-      if (b === 127) {
-        end = Math.max(0, end - 1)
-        continue
-      }
-
-      if (b >= 32) {
-        userBuffer[end++] = b
-        continue
-      }
-
-      eol = (b === 13 || b === 10)
-      eof = true
-      break
-    }
-
-    sodium.sodium_mprotect_noaccess(userBuffer)
-    sodium.sodium_memzero(chunk)
-
-    if (eof) done(eol)
-  })
-
-  stream.on('end', function () {
-    if (userBuffer) done(false)
-  })
 
   return doPrompt
 
@@ -64,13 +28,50 @@ function init () {
       nextReject = reject
       userBuffer = sodium.sodium_malloc(4096)
       end = 0
+
+      stream = new ReadStream(fd)
       if (useRaw) stream.setRawMode(true)
-      stream.ref()
-      stream.resume()
+
+      stream.on('data', function (chunk) {
+        sodium.sodium_mprotect_readwrite(userBuffer)
+
+        let eof = !useRaw
+        let eol = !useRaw
+
+        for (let i = 0; i < chunk.length; i++) {
+          const b = chunk[i]
+          if (b === 127) {
+            end = Math.max(0, end - 1)
+            continue
+          }
+
+          if (b >= 32) {
+            userBuffer[end++] = b
+            continue
+          }
+
+          eol = (b === 13 || b === 10)
+          eof = true
+          break
+        }
+
+        sodium.sodium_mprotect_noaccess(userBuffer)
+        sodium.sodium_memzero(chunk)
+
+        if (eof) done(eol)
+      })
+
+      stream.on('end', function () {
+        if (userBuffer) done(false)
+      })
     })
   }
 
   function done (success) {
+    if (useRaw) stream.setRawMode(false)
+    stream.destroy()
+    stream = null
+
     if (!success) {
       sodium.sodium_mprotect_readwrite(userBuffer)
       sodium.sodium_free(userBuffer)
@@ -80,10 +81,6 @@ function init () {
 
     end = 0
     userBuffer = null
-
-    stream.pause()
-    stream.unref()
-    if (useRaw) stream.setRawMode(false)
 
     if (result) {
       sodium.sodium_mprotect_noaccess(result)
