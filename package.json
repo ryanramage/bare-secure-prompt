@@ -4,6 +4,10 @@
   "description": "Securely prompt stdio using secure buffers",
   "main": "index.js",
   "dependencies": {
+    "bare-net": "^2.3.1",
+    "bare-signals": "^4.2.0",
+    "bare-stream": "^2.13.0",
+    "bare-tty": "^5.1.0",
     "sodium-native": "^4.0.8"
   },
   "repository": {
