@@ -1,5 +1,4 @@
-const net = require('net')
-const { TTY, isTTY } = process.binding('tty_wrap')
+const { ReadStream, isTTY } = require('bare-tty')
 const sodium = require('sodium-native')
 
 let doPrompt = null
@@ -11,56 +10,49 @@ module.exports = function prompt () {
 
 function init () {
   const fd = 0
-  const ctx = {}
-  const tty = new TTY(fd, ctx)
-  const tmp = sodium.sodium_malloc(4096)
   const useRaw = isTTY(fd)
+  const stream = new ReadStream(fd)
 
   let end = 0
   let nextResolve = null
   let nextReject = null
   let userBuffer = null
 
-  sodium.sodium_mprotect_noaccess(tmp)
+  stream.pause()
 
-  const sock = new net.Socket({
-    handle: tty,
-    manualStart: true,
-    onread: {
-      buffer: tmp,
-      callback (nread, buf) {
-        sodium.sodium_mprotect_readwrite(userBuffer)
+  stream.on('data', function (chunk) {
+    sodium.sodium_mprotect_readwrite(userBuffer)
 
-        let eof = !useRaw
-        let eol = !useRaw
+    let eof = !useRaw
+    let eol = !useRaw
 
-        for (let i = 0; i < nread; i++) {
-          const b = buf[i]
-          if (b === 127) {
-            end = Math.max(0, end - 1)
-            continue
-          }
-
-          if (b >= 32) {
-            userBuffer[end++] = b
-            continue
-          }
-
-          eol = (b === 13 || b === 10)
-          eof = true
-          break
-        }
-
-        sodium.sodium_mprotect_noaccess(userBuffer)
-        sodium.sodium_memzero(buf.subarray(0, nread))
-
-        if (eof) done(eol)
-        return !eof
+    for (let i = 0; i < chunk.length; i++) {
+      const b = chunk[i]
+      if (b === 127) {
+        end = Math.max(0, end - 1)
+        continue
       }
+
+      if (b >= 32) {
+        userBuffer[end++] = b
+        continue
+      }
+
+      eol = (b === 13 || b === 10)
+      eof = true
+      break
     }
+
+    sodium.sodium_mprotect_noaccess(userBuffer)
+    sodium.sodium_memzero(chunk)
+
+    if (eof) done(eol)
   })
 
-  sock.pause()
+  stream.on('end', function () {
+    if (userBuffer) done(false)
+  })
+
   return doPrompt
 
   function doPrompt () {
@@ -71,15 +63,12 @@ function init () {
       nextReject = reject
       userBuffer = sodium.sodium_malloc(4096)
       end = 0
-      sodium.sodium_mprotect_readwrite(tmp)
-      if (useRaw) tty.setRawMode(true)
-      sock.resume()
+      if (useRaw) stream.setRawMode(true)
+      stream.resume()
     })
   }
 
   function done (success) {
-    sodium.sodium_mprotect_noaccess(tmp)
-
     if (!success) {
       sodium.sodium_mprotect_readwrite(userBuffer)
       sodium.sodium_free(userBuffer)
@@ -90,8 +79,8 @@ function init () {
     end = 0
     userBuffer = null
 
-    sock.pause()
-    if (useRaw) tty.setRawMode(false)
+    stream.pause()
+    if (useRaw) stream.setRawMode(false)
 
     if (result) {
       sodium.sodium_mprotect_noaccess(result)
@@ -102,7 +91,5 @@ function init () {
 
     nextResolve = null
     nextReject = null
-
-    return false
   }
 }
