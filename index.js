@@ -19,6 +19,7 @@ function init () {
   let userBuffer = null
 
   stream.pause()
+  stream.unref()
 
   stream.on('data', function (chunk) {
     sodium.sodium_mprotect_readwrite(userBuffer)
@@ -64,6 +65,7 @@ function init () {
       userBuffer = sodium.sodium_malloc(4096)
       end = 0
       if (useRaw) stream.setRawMode(true)
+      stream.ref()
       stream.resume()
     })
   }
@@ -80,6 +82,7 @@ function init () {
     userBuffer = null
 
     stream.pause()
+    stream.unref()
     if (useRaw) stream.setRawMode(false)
 
     if (result) {
