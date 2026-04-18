@@ -16,5 +16,8 @@
   "bugs": {
     "url": "https://github.com/holepunchto/secure-prompt/issues"
   },
-  "homepage": "https://github.com/holepunchto/secure-prompt"
+  "homepage": "https://github.com/holepunchto/secure-prompt",
+  "devDependencies": {
+    "brittle": "^3.19.1"
+  }
 }
