@@ -23,5 +23,5 @@ test('calling prompt twice throws', function (t) {
 
   // Note: the first prompt's ReadStream is still open on stdin.
   // We force the process to exit cleanly despite the dangling handle.
-  t.teardown(() => process.exit(0))
+  t.teardown(() => Bare.exit(0))
 })
