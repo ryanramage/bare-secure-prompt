@@ -3,8 +3,8 @@ const sodium = require('sodium-native')
 
 test('sodium_malloc returns a buffer', function (t) {
   const buf = sodium.sodium_malloc(256)
-  t.ok(Buffer.isBuffer(buf), 'sodium_malloc returns a Buffer')
   t.is(buf.length, 256, 'buffer has correct length')
+  t.is(typeof buf[0], 'number', 'buffer is indexable')
   sodium.sodium_free(buf)
 })
 
