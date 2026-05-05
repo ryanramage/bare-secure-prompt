@@ -1,9 +1,13 @@
 const test = require('brittle')
 const { spawn } = require('bare-subprocess')
 const path = require('bare-path')
+const proc = require('bare-process')
 
 const RUNNER = path.join(__dirname, 'fixtures', 'prompt-runner.js')
 const CWD = path.join(__dirname, '..')
+
+const isWindows = proc.platform === 'win32'
+const bareCmd = isWindows ? 'bare.exe' : 'bare'
 
 // Helper: spawn the fixture and drive its stdin. Returns
 // { exitCode, signalCode, events, stdout, stderr }.
@@ -15,7 +19,7 @@ const CWD = path.join(__dirname, '..')
 //     and a getter for currently-received events, for interactive tests.
 function runFixture (op, { stdin = null } = {}) {
   return new Promise((resolve) => {
-    const child = spawn('bare', [RUNNER], {
+    const child = spawn(bareCmd, [RUNNER], {
       cwd: CWD,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: { ...process.env, OP: op }
@@ -78,7 +82,6 @@ function runFixture (op, { stdin = null } = {}) {
 
 // In bare, `process` is not a global, but bare-subprocess passes env from a real object.
 // We need to grab bare-process's env for the env spread above.
-const proc = require('bare-process')
 globalThis.process = globalThis.process || { env: proc.env }
 
 test('security: normal piped input resolves with exact bytes', async function (t) {
